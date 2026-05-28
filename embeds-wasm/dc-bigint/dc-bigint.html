@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light only" />
+  <title>dc-bigint REPL (WASM, real CSE 111 C++)</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: #111;
+      background: #fafaf9;
+      padding: 1rem;
+    }
+    h1 { margin: 0 0 .25rem 0; font-size: 1.05rem; font-weight: 600; }
+    h1 small {
+      color: #555; font-weight: 400; font-size: .85em; margin-left: .35em;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 240px;
+      gap: 1rem;
+      max-width: 940px;
+      margin: 0 auto;
+    }
+    @media (max-width: 720px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    .panel {
+      background: #fff;
+      border: 1px solid #d4d4d8;
+      border-radius: 8px;
+      padding: .75rem;
+    }
+    .repl {
+      background: #18181b;
+      color: #d4d4d8;
+      border-radius: 6px;
+      padding: 0;
+      font: 12px/1.5 ui-monospace, SFMono-Regular, monospace;
+      display: flex;
+      flex-direction: column;
+      height: 460px;
+    }
+    .history {
+      flex: 1;
+      overflow-y: auto;
+      padding: .75rem;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    .h-input  { color: #fde047; }
+    .h-result { color: #34d399; }
+    .h-stack  { color: #93c5fd; }
+    .h-error  { color: #fca5a5; }
+    .h-info   { color: #a1a1aa; font-style: italic; }
+    .input-line {
+      display: flex;
+      align-items: center;
+      gap: .35em;
+      padding: .4rem .75rem;
+      border-top: 1px solid #3f3f46;
+      background: #27272a;
+    }
+    .prompt { color: #fde047; }
+    input[type="text"] {
+      flex: 1;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      border: 0;
+      outline: 0;
+      padding: 0;
+    }
+    .row { display: flex; gap: .5rem; align-items: center; margin-bottom: .5rem; flex-wrap: wrap; }
+    button {
+      font: inherit;
+      padding: .35rem .7rem;
+      border: 1px solid #aaa;
+      background: #fff;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    button:hover { background: #f4f4f5; }
+    button.preset { font-size: .7rem; padding: .15rem .4rem; }
+    .stats {
+      font-size: .72rem;
+      color: #555;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.7;
+    }
+    .stats > div { display: block; }
+    .stats dt { display: inline; font-weight: 600; }
+    .stats dt::after { content: ":"; }
+    .stats dd { display: inline; margin: 0 0 0 .25em; word-break: break-all; }
+    .footer-note { font-size: .7rem; color: #71717a; line-height: 1.5; margin-top: .5rem; }
+    .footer-note a { color: #1d4ed8; }
+    code { background: #f4f4f5; padding: 0 .25em; border-radius: 3px; font-size: 11px; }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <div>
+      <h1>dc-bigint REPL <small>WebAssembly · real CSE 111 C++</small></h1>
+      <div class="repl">
+        <div id="history" class="history" aria-live="polite">
+          <div class="h-info">Loading WASM…</div>
+        </div>
+        <form id="form" class="input-line">
+          <span class="prompt">›</span>
+          <input id="input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="dc command" />
+        </form>
+      </div>
+      <p class="footer-note">
+        Stack-machine calculator. Type <code>2 100 ^ p</code> to compute 2¹⁰⁰. Operators: <code>+</code> <code>-</code> <code>*</code> <code>/</code> <code>%</code> <code>^</code>. <code>p</code> prints the top, <code>f</code> prints the whole stack, <code>c</code> clears, <code>d</code> duplicates. Negative literals start with <code>_</code> (e.g. <code>_5</code>). Spaces separate tokens.
+      </p>
+    </div>
+
+    <div class="panel">
+      <strong style="font-size: .8rem;">Try these</strong>
+      <div style="display: flex; flex-direction: column; gap: .25rem; margin: .5rem 0;">
+        <button class="preset" data-cmd="2 100 ^ p">2 ^ 100</button>
+        <button class="preset" data-cmd="2 1000 ^ p">2 ^ 1000 (302 digits)</button>
+        <button class="preset" data-cmd="100 7 / p 100 7 % p">100 ÷ 7 with remainder</button>
+        <button class="preset" data-cmd="1 2 * 3 * 4 * 5 * 6 * 7 * 8 * 9 * 10 * p">10! = 3628800</button>
+        <button class="preset" data-cmd="2 31 ^ 1 - p">M31 = 2³¹ − 1</button>
+        <button class="preset" data-cmd="2 89 ^ 1 - p">M89 (large Mersenne prime)</button>
+        <button class="preset" data-cmd="_500 1000 + p">−500 + 1000 = 500</button>
+      </div>
+
+      <hr style="border: 0; border-top: 1px solid #e4e4e7; margin: .5rem 0;" />
+
+      <strong style="font-size: .8rem;">Stack</strong>
+      <div id="stackDisplay" style="font: 11px/1.4 ui-monospace, monospace; min-height: 60px; max-height: 120px; overflow: auto; background: #f4f4f5; border-radius: 4px; padding: .35rem .5rem; margin-top: .35rem; word-break: break-all;">
+        (empty)
+      </div>
+      <div class="row" style="margin-top: .35rem;">
+        <button id="clearBtn">Clear stack</button>
+      </div>
+
+      <hr style="border: 0; border-top: 1px solid #e4e4e7; margin: .5rem 0;" />
+      <dl class="stats">
+        <div><dt>Stack depth</dt><dd id="stat-depth">0</dd></div>
+        <div><dt>Top</dt><dd id="stat-top" style="font-family: ui-monospace, monospace;">—</dd></div>
+      </dl>
+
+      <p class="footer-note" style="margin-top: .75rem;">
+        Algorithm: stack machine driving the bigint/ubigint classes
+        from <a href="https://github.com/baladithyab/UCSC-CSE-111-BigInt/blob/master/src/ubigint.cpp"
+                target="_blank" rel="noopener">src/ubigint.cpp</a>.
+        Fixed several arithmetic bugs in the original course code —
+        see commit history for details.
+      </p>
+    </div>
+  </div>
+
+  <script src="./dc-bigint.js"></script>
+  <script>
+    (() => {
+      'use strict';
+      const $ = (id) => document.getElementById(id);
+      const history = $('history');
+      const stackDisplay = $('stackDisplay');
+      const inputEl = $('input');
+      const cmdHistory = [];
+      let cmdIndex = -1;
+      let mod = null;
+      let push, opFn;
+
+      function append(cls, text) {
+        const div = document.createElement('div');
+        div.className = cls;
+        div.textContent = text;
+        history.appendChild(div);
+        history.scrollTop = history.scrollHeight;
+      }
+
+      function renderStack() {
+        if (!mod) return;
+        const n = mod._dc_size();
+        $('stat-depth').textContent = n;
+        if (n === 0) {
+          stackDisplay.textContent = '(empty)';
+          $('stat-top').textContent = '—';
+          return;
+        }
+        const lines = [];
+        for (let i = n - 1; i >= 0; i--) {
+          const v = mod.UTF8ToString(mod._dc_get(i));
+          lines.push(`[${i}] ${v}`);
+        }
+        stackDisplay.textContent = lines.join('\n');
+        $('stat-top').textContent = mod.UTF8ToString(mod._dc_top());
+      }
+
+      function isInteger(s) {
+        return /^_?[0-9]+$/.test(s);
+      }
+
+      function execCommand(line) {
+        if (!mod) return;
+        line = line.trim();
+        if (!line) return;
+        cmdHistory.push(line); cmdIndex = cmdHistory.length;
+        append('h-input', `› ${line}`);
+        const tokens = line.split(/\s+/);
+        for (const tok of tokens) {
+          if (isInteger(tok)) {
+            const ok = push(tok);
+            if (!ok) {
+              append('h-error', `error: ${mod.UTF8ToString(mod._dc_last_error())}`);
+              renderStack();
+              return;
+            }
+            continue;
+          }
+          // Single-char operations
+          if (tok.length !== 1) {
+            // Could be a multi-char operator — split by first char
+            for (const c of tok) {
+              const code = c.charCodeAt(0);
+              if (!handleOp(code)) return;
+            }
+            continue;
+          }
+          const code = tok.charCodeAt(0);
+          if (!handleOp(code)) return;
+        }
+        renderStack();
+      }
+
+      function handleOp(code) {
+        const c = String.fromCharCode(code);
+        if ('+-*/%^'.includes(c)) {
+          const ok = opFn(code);
+          if (!ok) {
+            append('h-error', `error: ${mod.UTF8ToString(mod._dc_last_error())}`);
+            return false;
+          }
+          return true;
+        }
+        switch (c) {
+          case 'p': {
+            const v = mod.UTF8ToString(mod._dc_top());
+            append('h-result', v.length === 0 ? '0' : v);
+            return true;
+          }
+          case 'f': {
+            const n = mod._dc_size();
+            if (n === 0) { append('h-info', '(stack empty)'); return true; }
+            for (let i = n - 1; i >= 0; i--) {
+              append('h-stack', `[${i}] ${mod.UTF8ToString(mod._dc_get(i))}`);
+            }
+            return true;
+          }
+          case 'c':
+            mod._dc_clear();
+            append('h-info', '(stack cleared)');
+            return true;
+          case 'd':
+            if (!mod._dc_dup()) {
+              append('h-error', `error: ${mod.UTF8ToString(mod._dc_last_error())}`);
+              return false;
+            }
+            return true;
+          case 'P':
+          case 'q':  // ignore CLI-only commands
+            return true;
+          default:
+            append('h-error', `unknown command: '${c}'`);
+            return false;
+        }
+      }
+
+      $('form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const v = inputEl.value;
+        inputEl.value = '';
+        execCommand(v);
+      });
+      inputEl.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          if (cmdHistory.length === 0) return;
+          if (cmdIndex > 0) cmdIndex--;
+          inputEl.value = cmdHistory[cmdIndex] || '';
+        } else if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          if (cmdIndex < cmdHistory.length - 1) {
+            cmdIndex++;
+            inputEl.value = cmdHistory[cmdIndex] || '';
+          } else {
+            cmdIndex = cmdHistory.length;
+            inputEl.value = '';
+          }
+        }
+      });
+      document.querySelectorAll('.preset').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          inputEl.value = btn.dataset.cmd;
+          execCommand(btn.dataset.cmd);
+          inputEl.value = '';
+          inputEl.focus();
+        });
+      });
+      $('clearBtn').addEventListener('click', () => {
+        if (!mod) return;
+        mod._dc_clear();
+        append('h-info', '(stack cleared)');
+        renderStack();
+      });
+
+      // Bootstrap
+      if (typeof createDcModule !== 'function') {
+        history.innerHTML = '<div class="h-error">FATAL: dc-bigint.js failed to load</div>';
+        return;
+      }
+      createDcModule().then((m) => {
+        mod = m;
+        push = m.cwrap('dc_push', 'number', ['string']);
+        opFn = m.cwrap('dc_op', 'number', ['number']);
+        history.innerHTML = '';
+        append('h-info', `dc-bigint ready. Type 'help' if you forget the syntax — or just try the presets.`);
+        append('h-info', `Example: 2 100 ^ p`);
+        renderStack();
+        inputEl.focus();
+      }).catch((err) => {
+        history.innerHTML = `<div class="h-error">WASM load failed: ${err && err.message ? err.message : String(err)}</div>`;
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 2,
+  "slug": "cse-111-bigint",
+  "category": {
+    "kind": "college",
+    "school": "UCSC",
+    "code": "CSE 111",
+    "title": "Advanced Programming",
+    "year": 2022
+  },
+  "title": "CSE 111 — dc-bigint REPL (UCSC, Winter 2022)",
+  "description": "The asg1 assignment for CSE 111 (Advanced Programming): a Unix-style desk calculator with arbitrary-precision integer arithmetic. Implements bignum +, −, ×, ÷, %, ^ from scratch over a vector<uint8_t> of decimal digits, then drives a stack machine on top. The bigint/ubigint classes from the original course homework are compiled to WebAssembly via Emscripten — a thin shim layer around the unmodified arithmetic exposes a JS-callable stack API for the live REPL. Several arithmetic bugs in the original course code were tracked down and fixed during the WASM port (see commit history for details: ubigint(unsigned long) constructor leaked size-N zero-prefix, operator+ never pushed the final carry, divide_by_2 walked the wrong direction, operator< returned wrong on size-equal cases).",
+  "tags": [
+    "bignum",
+    "arbitrary-precision",
+    "stack-machine",
+    "calculator",
+    "dc",
+    "cpp",
+    "webassembly"
+  ],
+  "completionLevel": "ships",
+  "defaultAssetId": "dc-bigint",
+  "assets": [
+    {
+      "id": "dc-bigint",
+      "title": "dc-bigint REPL (real C++ → WASM)",
+      "group": "Demos",
+      "description": "Full Unix dc(1)-style stack-machine calculator over arbitrary-precision integers. Compute 2^1000 (302 digits) live in the browser, factorials, large divisions with remainders, signed arithmetic. The bigint/ubigint algorithms come straight from the course assignment — no fast paths to native long arithmetic; every digit goes through hand-written carry-aware decimal multiplication and binary shift-and-subtract long division.",
+      "embed": {
+        "kind": "static-html",
+        "entry": "dc-bigint.html"
+      }
+    }
+  ],
+  "build": {
+    "ci": true,
+    "workflow": ".github/workflows/build-web-asset.yml",
+    "script": "scripts/build-embeds.sh",
+    "tools": ["emsdk"]
+  }
+}
