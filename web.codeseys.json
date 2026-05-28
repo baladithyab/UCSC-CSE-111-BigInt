@@ -37,6 +37,14 @@
     "ci": true,
     "workflow": ".github/workflows/build-web-asset.yml",
     "script": "scripts/build-embeds.sh",
-    "tools": ["emsdk"]
+    "tools": [
+      "emsdk"
+    ]
+  },
+  "delivery": {
+    "url": "https://assets-r2.codeseys.io/cse-111-bigint/6694c54/",
+    "version": "6694c54",
+    "sizeBytes": 241294,
+    "mode": "runtime-r2"
   }
 }
